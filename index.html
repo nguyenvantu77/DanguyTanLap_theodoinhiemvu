@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Theo dõi nhiệm vụ - Đảng ủy xã Tân Lập</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <header class="bg-red-700 text-white shadow">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold uppercase tracking-wide">
+          Hệ thống theo dõi nhiệm vụ & xếp hạng
+        </h1>
+        <p class="text-xs sm:text-sm text-red-100">Đảng ủy xã Tân Lập — Bản mẫu giao diện</p>
+      </div>
+      <nav class="flex gap-2">
+        <a href="#nhiem-vu" id="tab-nhiemvu" onclick="switchTab('nhiem-vu')"
+           class="px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-red-700">
+          Nhiệm vụ
+        </a>
+        <a href="#xep-hang" id="tab-xephang" onclick="switchTab('xep-hang')"
+           class="px-3 py-1.5 rounded-lg text-sm font-medium bg-red-800 hover:bg-red-900 text-white">
+          Bảng xếp hạng
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <!-- TAB NHIỆM VỤ -->
+    <section id="view-nhiem-vu" class="space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setFilter('ALL')" class="filter-btn px-3 py-1 rounded-full text-sm bg-red-700 text-white" data-f="ALL">Tất cả</button>
+          <button onclick="setFilter('Hoàn thành')" class="filter-btn px-3 py-1 rounded-full text-sm bg-slate-200 hover:bg-slate-300" data-f="Hoàn thành">Hoàn thành</button>
+          <button onclick="setFilter('Đang thực hiện')" class="filter-btn px-3 py-1 rounded-full text-sm bg-slate-200 hover:bg-slate-300" data-f="Đang thực hiện">Đang thực hiện</button>
+        </div>
+        <button onclick="openModal()" class="px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-medium">
+          + Thêm nhiệm vụ
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-50 border-b text-slate-600">
+            <tr>
+              <th class="p-3">Nhiệm vụ</th>
+              <th class="p-3">Đơn vị / Cá nhân</th>
+              <th class="p-3">Hạn chót</th>
+              <th class="p-3">Trạng thái</th>
+              <th class="p-3 text-right">Điểm</th>
+              <th class="p-3 text-center">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="task-tbody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB XẾP HẠNG -->
+    <section id="view-xep-hang" class="hidden space-y-4">
+      <div class="bg-white p-5 rounded-xl shadow-sm">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Bảng xếp hạng theo tổng điểm hoàn thành</h2>
+        <div id="ranking-list" class="space-y-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL THÊM NHIỆM VỤ -->
+  <div id="modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 space-y-3 shadow-lg">
+      <h3 class="font-bold text-base">Thêm nhiệm vụ mới</h3>
+      <input id="m-title" type="text" placeholder="Tên nhiệm vụ..." class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="m-owner" type="text" placeholder="Đơn vị / Người phụ trách..." class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="m-due" type="date" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="m-points" type="number" value="10" placeholder="Điểm thưởng" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal()" class="px-3 py-1.5 rounded-lg bg-slate-200 text-sm">Hủy</button>
+        <button onclick="addTask()" class="px-4 py-1.5 rounded-lg bg-red-700 text-white text-sm font-medium">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'tanlap_tasks_v1';
+    let currentFilter = 'ALL';
+
+    const defaultTasks = [
+      { id: 1, title: 'Rà soát tiến độ các chỉ tiêu nghị quyết', owner: 'Văn phòng Đảng ủy', due: '2026-12-15', status: 'Hoàn thành', points: 20 },
+      { id: 2, title: 'Tổng hợp báo cáo sinh hoạt chi bộ tháng', owner: 'Ban Xây dựng Đảng', due: '2026-12-20', status: 'Đang thực hiện', points: 15 },
+      { id: 3, title: 'Kiểm tra công tác dân vận cơ sở', owner: 'Khối Dân vận', due: '2026-12-25', status: 'Đang thực hiện', points: 15 }
+    ];
+
+    function getTasks() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultTasks));
+        return [...defaultTasks];
+      }
+      return JSON.parse(raw);
+    }
+
+    function saveTasks(tasks) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      renderAll();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.f === f;
+        btn.className = `filter-btn px-3 py-1 rounded-full text-sm ${active ? 'bg-red-700 text-white' : 'bg-slate-200 hover:bg-slate-300'}`;
+      });
+      renderTasks();
+    }
+
+    function toggleStatus(id) {
+      const tasks = getTasks().map(t => {
+        if (t.id === id) {
+          t.status = t.status === 'Hoàn thành' ? 'Đang thực hiện' : 'Hoàn thành';
+        }
+        return t;
+      });
+      saveTasks(tasks);
+    }
+
+    function openModal() { document.getElementById('modal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+    function addTask() {
+      const title = document.getElementById('m-title').value.trim();
+      const owner = document.getElementById('m-owner').value.trim();
+      const due = document.getElementById('m-due').value;
+      const points = Number(document.getElementById('m-points').value) || 10;
+      if (!title || !owner) return alert('Vui lòng nhập tên nhiệm vụ và đơn vị/người phụ trách.');
+      const tasks = getTasks();
+      tasks.push({ id: Date.now(), title, owner, due: due || '—', status: 'Đang thực hiện', points });
+      document.getElementById('m-title').value = '';
+      document.getElementById('m-owner').value = '';
+      closeModal();
+      saveTasks(tasks);
+    }
+
+    function renderTasks() {
+      const tbody = document.getElementById('task-tbody');
+      const tasks = getTasks().filter(t => currentFilter === 'ALL' || t.status === currentFilter);
+      tbody.innerHTML = tasks.map(t => {
+        const done = t.status === 'Hoàn thành';
+        return `
+          <tr>
+            <td class="p-3 font-medium">${t.title}</td>
+            <td class="p-3">${t.owner}</td>
+            <td class="p-3">${t.due}</td>
+            <td class="p-3">
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${t.status}
+              </span>
+            </td>
+            <td class="p-3 text-right font-semibold">${t.points}</td>
+            <td class="p-3 text-center">
+              <button onclick="toggleStatus(${t.id})" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs">
+                ${done ? 'Mở lại' : 'Hoàn tất'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="6" class="p-4 text-center text-slate-500">Không có nhiệm vụ nào.</td></tr>`;
+    }
+
+    function renderRanking() {
+      const scores = {};
+      getTasks().forEach(t => {
+        if (!scores[t.owner]) scores[t.owner] = { owner: t.owner, points: 0, doneCount: 0 };
+        if (t.status === 'Hoàn thành') {
+          scores[t.owner].points += Number(t.points) || 0;
+          scores[t.owner].doneCount += 1;
+        }
+      });
+      const sorted = Object.values(scores).sort((a, b) => b.points - a.points);
+      const container = document.getElementById('ranking-list');
+      container.innerHTML = sorted.map((item, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-lg border ${idx === 0 ? 'bg-amber-50 border-amber-300' : 'bg-slate-50'}">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${idx === 0 ? 'bg-amber-500 text-white' : 'bg-slate-300 text-slate-800'}">
+              ${idx + 1}
+            </span>
+            <div>
+              <div class="font-semibold">${item.owner}</div>
+              <div class="text-xs text-slate-500">Hoàn thành: ${item.doneCount} nhiệm vụ</div>
+            </div>
+          </div>
+          <div class="font-bold text-red-700">${item.points} điểm</div>
+        </div>
+      `).join('');
+    }
+
+    function switchTab(tab) {
+      const isRank = tab === 'xep-hang';
+      document.getElementById('view-nhiem-vu').classList.toggle('hidden', isRank);
+      document.getElementById('view-xep-hang').classList.toggle('hidden', !isRank);
+      document.getElementById('tab-nhiemvu').className = `px-3 py-1.5 rounded-lg text-sm font-medium ${!isRank ? 'bg-white text-red-700' : 'bg-red-800 hover:bg-red-900 text-white'}`;
+      document.getElementById('tab-xephang').className = `px-3 py-1.5 rounded-lg text-sm font-medium ${isRank ? 'bg-white text-red-700' : 'bg-red-800 hover:bg-red-900 text-white'}`;
+      if (isRank) renderRanking();
+    }
+
+    function renderAll() {
+      renderTasks();
+      renderRanking();
+      if (window.location.hash === '#xep-hang') switchTab('xep-hang');
+    }
+
+    window.addEventListener('hashchange', () => {
+      if (window.location.hash === '#xep-hang') switchTab('xep-hang');
+      else switchTab('nhiem-vu');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
